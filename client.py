@@ -1,40 +1,46 @@
-# client.py
+"""CECS 327 Assignment 8 TCP client. Use with the matching server.py."""
+import json
 import socket
-import ipaddress
+
+from server import (
+    MOISTURE_QUERY, WATER_QUERY, ELECTRICITY_QUERY,
+    UNSUPPORTED_RESPONSE, normalize_query, PORT, MAX_LINE,
+)
+
+SUPPORTED = {normalize_query(q) for q in (MOISTURE_QUERY, WATER_QUERY, ELECTRICITY_QUERY)}
 
 
-wantsConnection = True
+def main():
+    host = input("Server IP [127.0.0.1]: ").strip() or "127.0.0.1"
+    raw_port = input(f"Server port [{PORT}]: ").strip()
+    port = int(raw_port) if raw_port else PORT
+    print("\nSupported questions (copy/paste one):")
+    for q in (MOISTURE_QUERY, WATER_QUERY, ELECTRICITY_QUERY):
+        print("-", q)
+    print("Type 'exit' to quit.\n")
 
-try:
-    IpAdress = str(ipaddress.IPv4Address(input("Enter IP Address: ")))
-except ipaddress.AddressValueError:
-    print("Error: Invalid IPv4 address.")
-    exit()
+    try:
+        with socket.create_connection((host, port), timeout=12) as sock:
+            sock.settimeout(75)  # peer lookups can add latency
+            with sock.makefile("rb") as stream:
+                print("Connection Successful")
+                while True:
+                    message = input("~Enter message: ").strip()
+                    if normalize_query(message) == "exit":
+                        break
+                    if normalize_query(message) not in SUPPORTED:
+                        print(UNSUPPORTED_RESPONSE)
+                        continue
+                    request = {"kind": "query", "query": message}
+                    sock.sendall((json.dumps(request) + "\n").encode("utf-8"))
+                    line = stream.readline(MAX_LINE + 1)
+                    if not line or len(line) > MAX_LINE:
+                        raise ConnectionError("Server closed the connection or response was too large")
+                    result = json.loads(line)
+                    print("Server:", result.get("message", result.get("error", "Unknown reply")))
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        print(f"Connection or protocol error: {error}")
 
-try:
-    port = int(input("Enter the Port Number: "))
-except ValueError:
-    print("Error: Port must be a valid number.")
-    exit()
 
-
-if port < 1 or port > 65535:
-    print("Error: Port must be between 1 and 65535.")
-    exit()
-
-Socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-
-if (not(Socket.connect_ex((IpAdress,port)))):
-    print("Connection Successful")
-    while(wantsConnection):
-        server_message = input("~Enter message: ")
-        Socket.sendall(server_message.encode("utf-8"))
-        serverResponse = Socket.recv(1024).decode("utf-8")
-        print("Server: "+serverResponse)
-        if serverResponse == "Connection closed.":
-            wantsConnection = False
-
-else:
-    print("Connection Failed")
-
-Socket.close()
+if __name__ == "__main__":
+    main()
