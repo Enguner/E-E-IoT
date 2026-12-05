@@ -82,6 +82,12 @@ One selected sensor value is used per device/timestamp so duplicate sensor keys
 or repeated rows do not multiply an event. The definitions are explicit at the
 top of `server.py` in `DEVICES`; add new device topics or metadata there.
 
+### DataNiz Sharing Implementation
+
+Both houses configured their virtual IoT devices to send sensor readings to their respective NeonDB databases. Through DataNiz sharing, each house also receives new readings from the other house's shared devices. MQTT topics identify which house originally generated each reading, while device metadata helps distinguish individual appliances.
+
+Because sharing only transfers newly generated readings, older data remains in the original database. Our TCP servers address this by requesting historical aggregates from the original house when necessary, allowing both houses to calculate results without manually merging their databases.
+
 ## Calculations, units, limitations
 
 - **Moisture:** Sample-weighted average of percentage sensor values. Because the
@@ -121,6 +127,10 @@ top of `server.py` in `DEVICES`; add new device topics or metadata there.
 
 ### Tested locally
 
-Syntax and protocol tests run offline with mocked database summaries. **Real
-NeonDB queries and the public-IP connection cannot be tested until both partner
-environments are connected.** See `test_system.py`.
+### Testing and Validation
+
+Our team successfully tested TCP communication between House A and House B across separate networks. Both clients were able to connect to either server and execute all three supported queries.
+
+We also verified historical-data retrieval through TCP, including identifying additional readings available in the original house's database. Unsupported questions were successfully rejected by the client.
+
+The system includes `test_peer.py` for testing historical aggregate requests and `test_system.py` for automated protocol and aggregation tests.
