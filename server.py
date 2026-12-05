@@ -464,7 +464,7 @@ def handle_packet(packet: dict) -> dict:
 
 class TcpHandler(socketserver.StreamRequestHandler):
     def handle(self):
-        self.request.settimeout(30)
+        self.request.settimeout(300)
         try:
             while True:
                 line = self.rfile.readline(MAX_LINE + 1)
